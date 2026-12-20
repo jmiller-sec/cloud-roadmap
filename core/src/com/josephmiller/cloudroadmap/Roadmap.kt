@@ -455,6 +455,11 @@ class Roadmap(
             if (Bundles.next(this).isEmpty()) markDone("cs1015", today, today, shift = false)
             return
         }
+        if (t.stream in SecPlus.STREAMS) {
+            // One Security+ step. The "today" marker keeps a started lesson on today's screen.
+            studyDone.add(t.key); SecPlus.lessonOf(t.key)?.let { studyDone.add("$today|sp:$it") }
+            return
+        }
         if (t.stream == "job") {
             studyDone.add(t.key); studyDone.add("$today|job")
             if (item("helpdesk_job")?.status == Status.TODO) markWorking("helpdesk_job", today)

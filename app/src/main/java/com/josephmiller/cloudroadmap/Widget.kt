@@ -71,8 +71,8 @@ private fun cp(c: Color) = ColorProvider(c)
 
 private fun widgetColor(stream: String) = when (stream) {
     "tcm", "soc" -> Neon.Cyan
-    "ld", "thm" -> Neon.Green
-    "video" -> Color(0xFF4DA3FF)
+    "ld", "thm", "sproom" -> Neon.Green
+    "video", "spvid" -> Color(0xFF4DA3FF)
     "pt" -> Color(0xFF2BD9C9)
     "bundle" -> Color(0xFF7AA2FF)
     "job" -> Color(0xFFFF8A65)
@@ -120,6 +120,8 @@ private fun WidgetBody() {
                 Text(
                     when (t.stream) {
                         "alerts" -> "Alerts ${r.alertsInWeek(today)}/${Roadmap.ALERTS_PER_WEEK} · ${r.alertsLeftThisMonth(today)} left"
+                        "sproom" -> "S+" + t.where.substringAfter("Security+ ").substringBefore("/") + " · " + t.where.substringAfterLast(" · ")
+                        "spvid" -> "S+" + t.where.substringAfter("Security+ ").substringBefore("/") + " · ▶ " + t.task.substringAfter("Messer · ").substringBefore(" (")
                         "bundle" -> "B" + t.where.substringAfter("Bundle ").substringBefore("/") + " · " + t.where.substringAfterLast(" · ")
                         else -> t.task
                     },

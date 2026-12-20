@@ -207,7 +207,7 @@ fun WtdWide(app: AppState, hide: (Boolean) -> Unit) {
             Header("What to do", today.format(dayFmt)) {
                 Pill(when (mode) { Mode.C -> "Plan C"; Mode.B -> "Plan B"; Mode.REST -> "Rest week" }, when (mode) { Mode.C -> Neon.Cyan; Mode.B -> Neon.Amber; Mode.REST -> Neon.Violet })
                 Spacer(Modifier.width(8.dp))
-                Pill("CS1015 ${Bundles.done(r)}/${Bundles.all.size}", Neon.Green)
+                Pill(if (SecPlus.active(today, r)) "Security+ ${SecPlus.done(r)}/${SecPlus.all.size}" else "CS1015 ${Bundles.done(r)}/${Bundles.all.size}", Neon.Green)
             }
             AnimatedVisibility(app.update != null) {
                 app.update?.let { (tag, _) ->
@@ -224,7 +224,7 @@ fun WtdWide(app: AppState, hide: (Boolean) -> Unit) {
                     if (mode == Mode.B) Text("Your last two energy checks were low, so Saturday is 2 bundles this week.", color = Neon.Amber, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
                     others.forEachIndexed { i, o ->
                         val earlier = others.take(i).firstOrNull { it.stream != "rest" && it.stream != "money" && !r.isDone(it) }
-                        val outOfOrder = earlier != null && (o.stream == "lvideo" || earlier.stream == "lvideo" || earlier.where.startsWith("Watch first"))
+                        val outOfOrder = earlier != null && (o.stream == "lvideo" || earlier.stream == "lvideo" || earlier.where.startsWith("Watch first") || SecPlus.waits(o, earlier))
                         OtherTaskRow(app, o, today, onVideo = { n, k -> Videos.lessonByBundle[n]?.let { vquiz = Triple(Bundles.byN(n), it, k) } }, onMoney = { payday = it }) {
                             if (needsCheckin) "Check in first (right side): how do you feel right now?" else if (outOfOrder) "Do the step above this one first." else null
                         }
@@ -292,12 +292,12 @@ fun WtdWide(app: AppState, hide: (Boolean) -> Unit) {
 fun OtherTaskRow(app: AppState, t: DayTask, today: LocalDate, onVideo: (Int, String) -> Unit = { _, _ -> }, onMoney: (DayTask) -> Unit = {}, blocked: () -> String? = { null }) {
     val done = app.r.isDone(t)
     var msg by remember(t.key) { mutableStateOf<String?>(null) }
-    val c = when (t.stream) { "job" -> Color(0xFFFF8A65); "video", "lvideo" -> Color(0xFF4DA3FF); "thm" -> Neon.Green; "course" -> Neon.Amber; "lab" -> Neon.Violet; "todo" -> Color(0xFFFF7AC6); else -> Neon.Muted }
+    val c = when (t.stream) { "job" -> Color(0xFFFF8A65); "video", "lvideo" -> Color(0xFF4DA3FF); "thm", "sproom" -> Neon.Green; "spvid" -> Color(0xFF4DA3FF); "course" -> Neon.Amber; "lab" -> Neon.Violet; "todo" -> Color(0xFFFF7AC6); else -> Neon.Muted }
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Label(t.where, c)
             Text(t.task, color = if (done) Neon.Muted else Neon.Text, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
-            t.url?.let { u -> Text(if (t.stream == "video" || t.stream == "lvideo" || t.where.startsWith("Watch")) "▶ Watch" else "▶ Open", color = c, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp).clickable { app.open(u) }) }
+            t.url?.let { u -> Text(if (t.stream == "video" || t.stream == "lvideo" || t.stream == "spvid" || t.where.startsWith("Watch")) "▶ Watch" else if (t.stream == "sproom") "▶ Open TryHackMe" else "▶ Open", color = c, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp).clickable { app.open(u) }) }
         }
         if (t.stream != "rest") { Spacer(Modifier.width(12.dp)); CheckBubble(done, false, c) {
             val b = if (done) null else blocked()

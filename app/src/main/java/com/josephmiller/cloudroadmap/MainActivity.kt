@@ -303,6 +303,9 @@ fun App(version: Int, startTab: Int, refresh: () -> Unit) {
     AppContent(r, startTab, refresh) { block -> Store.edit(ctx) { block(it) }; refresh() }
 }
 
+/** Only screenshot tests set this, to show a chosen day. */
+val LocalDay = androidx.compose.runtime.staticCompositionLocalOf<LocalDate?> { null }
+
 @Composable
 fun AppContent(r: Roadmap, startTab: Int, refresh: () -> Unit, change: ((Roadmap) -> Unit) -> Unit) {
     // startTab 99 = open the Updates screen (from the Sunday notification).
@@ -310,7 +313,7 @@ fun AppContent(r: Roadmap, startTab: Int, refresh: () -> Unit, change: ((Roadmap
     var showSettings by remember { mutableStateOf(false) }
     var showUpdates by remember(startTab) { mutableStateOf(startTab == 99) }
     var showBadges by remember { mutableStateOf(false) }
-    val today = LocalDate.now()
+    val today = LocalDay.current ?: LocalDate.now()
     fun newIn(t: String) = r.findings.count { it.state == "new" && r.tabOf(it) == t }
     val updatesCount = r.proposals.size + r.findings.count { it.state == "new" && (r.tabOf(it) == "other" || it.type == "change") }
     val openSettings = { showSettings = true }
@@ -762,7 +765,8 @@ private fun kindColor(kind: String) = when (kind) {
     "ld" -> Neon.Green
     "lab" -> Neon.Violet
     "video", "lvideo" -> Color(0xFF4DA3FF)
-    "thm" -> Neon.Green
+    "thm", "sproom" -> Neon.Green
+    "spvid" -> Color(0xFF4DA3FF)
     "pt" -> Color(0xFF2BD9C9)
     "bundle" -> Color(0xFF7AA2FF)
     "job" -> Color(0xFFFF8A65)
@@ -775,7 +779,7 @@ private fun kindColor(kind: String) = when (kind) {
 }
 
 private fun kindLabel(kind: String) = when (kind) {
-    "tcm" -> "TCM"; "soc" -> "SOC"; "ld" -> "PRACTICE"; "lab" -> "LAB"; "video", "lvideo" -> "VIDEO"; "thm" -> "TRYHACKME"; "pt" -> "PACKET TRACER"; "bundle" -> "BUNDLE"; "job" -> "JOB HUNT"
+    "tcm" -> "TCM"; "soc" -> "SOC"; "ld" -> "PRACTICE"; "lab" -> "LAB"; "video", "lvideo" -> "VIDEO"; "thm", "sproom" -> "TRYHACKME"; "spvid" -> "MESSER"; "pt" -> "PACKET TRACER"; "bundle" -> "BUNDLE"; "job" -> "JOB HUNT"
     "course" -> "COURSE"; "jobs" -> "JOBS"; "alerts" -> "ALERTS"; "todo" -> "TO-DO"; "money" -> "MONEY"; else -> "REST"
 }
 
@@ -796,7 +800,7 @@ private fun TaskRow(t: DayTask, done: Boolean, locked: Boolean = false, onToggle
             )
             t.url?.let { u ->
                 val ctx = LocalContext.current
-                Text(when { t.stream == "video" || t.stream == "lvideo" || t.where.startsWith("Watch") -> "▶ Watch"; else -> when (t.stream) { "thm" -> "▶ Open TryHackMe"; "pt" -> "▶ Packet Tracer course"; "lab" -> "▶ Open"; else -> "▶ Open link" } }, color = kindColor(t.stream), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                Text(when { t.stream == "video" || t.stream == "lvideo" || t.stream == "spvid" || t.where.startsWith("Watch") -> "▶ Watch"; else -> when (t.stream) { "thm", "sproom" -> "▶ Open TryHackMe"; "pt" -> "▶ Packet Tracer course"; "lab" -> "▶ Open"; else -> "▶ Open link" } }, color = kindColor(t.stream), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(top = 6.dp).clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) } })
             }
         }
@@ -915,6 +919,7 @@ private fun WtdTab(r: Roadmap, today: LocalDate, change: ((Roadmap) -> Unit) -> 
                         Label(
                             when {
                                 ThmPlan.isOffWeek(today) -> "Week off"
+                                SecPlus.active(today, r) -> "Security+ lessons ${SecPlus.done(r)}/${SecPlus.all.size}"
                                 Bundles.next(r).isNotEmpty() -> "CS1015 bundles ${Bundles.done(r)}/${Bundles.all.size}"
                                 ThmPlan.next(r) != null -> "TryHackMe week ${ThmPlan.next(r)!!.n}/${ThmPlan.weeks.size}"
                                 else -> "SOC Level 1 complete"
@@ -941,7 +946,7 @@ private fun WtdTab(r: Roadmap, today: LocalDate, change: ((Roadmap) -> Unit) -> 
                     }
                     others.forEachIndexed { i, t ->
                         val earlier = others.take(i).firstOrNull { it.stream != "rest" && it.stream != "money" && !r.isDone(it) }
-                        val waits = !r.isDone(t) && earlier != null && (t.stream == "lvideo" || earlier.stream == "lvideo" || earlier.where.startsWith("Watch first"))
+                        val waits = !r.isDone(t) && earlier != null && (t.stream == "lvideo" || earlier.stream == "lvideo" || earlier.where.startsWith("Watch first") || SecPlus.waits(t, earlier))
                         TaskRow(t, r.isDone(t), locked = waits || (needsCheckin && t.stream != "rest" && !r.isDone(t))) {
                         if (needsCheckin && t.stream != "rest" && !r.isDone(t)) toast("Check in first: how do you feel right now?")
                         else if (waits) toast("Do the step above this one first.")

@@ -22,7 +22,7 @@ object StudyPlan {
 
     /** Bundles to show on [date]: ones touched today, then the next unfinished ones up to today's amount. */
     fun bundlesToday(date: LocalDate, r: Roadmap): List<StudyBundle> {
-        if (!Burnout.isStudyDay(date)) return emptyList()
+        if (!Burnout.isStudyDay(date) || SecPlus.active(date, r)) return emptyList()
         val target = Burnout.bundlesFor(r, date)
         val started = Bundles.all.filter { "$date|b:${it.n}" in r.studyDone }
         val more = Bundles.next(r).filter { it !in started }.take((target - started.size).coerceAtLeast(0))
@@ -41,13 +41,19 @@ object StudyPlan {
         val out = mutableListOf<DayTask>()
         val off = ThmPlan.isOffWeek(date)
         val mode = Burnout.mode(r, date)
-        val csDone = Bundles.next(r).isEmpty()
+        val spOn = SecPlus.active(date, r)
+        // SOC Level 1 Saturdays (and their commute videos) start once CS1015 or Security+ is finished, never during Security+.
+        val csDone = !spOn && (Bundles.next(r).isEmpty() || (!date.isBefore(SecPlus.START) && SecPlus.next(r).isEmpty()))
+        // Study.com Thursdays only ever follow a finished CS1015 (they were the WGU transfer plan).
+        val sdcOn = !spOn && Bundles.next(r).isEmpty()
 
         if (date in Gate.WARMUP) return Gate.warmupTasks(r, date)
         if (Gate.checkin(r, date) != null && Gate.score(r, date) == 0)
             return listOf(DayTask("$date|rest", "rest", "Rest day", "Your check-in says you're running on empty. Nothing today, and nothing piles up.", null))
         setupTasks[date]?.forEach { (k, t, u) -> out += DayTask(k, "todo", "Setup · 10 min, then Bundle 1", t, null, u) }
         bundlesToday(date, r).forEach { b -> b.sections.forEach { s -> out += sectionTask(b, s) } }
+        // Security+ (from Dec 22 2026) takes the CS1015 bundle slots: same days, same amounts.
+        SecPlus.lessonsToday(date, r).forEach { out += SecPlus.tasks(it) }
 
         if (!off && mode != Mode.REST) when (date.dayOfWeek) {
             DayOfWeek.TUESDAY -> {
@@ -57,7 +63,7 @@ object StudyPlan {
                 if (csDone && Burnout.jobTask(date) == null) videoTask(date, r)?.let { out += it }
             }
             DayOfWeek.THURSDAY -> if (csDone) {
-                val c = studyComFor(date, r)
+                val c = if (sdcOn) studyComFor(date, r) else null
                 if (c != null) out += DayTask("$date|course", "course", "Evening · Study.com",
                     "${c.title}: next lesson + its quiz. Tap Done on the Roadmap tab when the whole course is finished.",
                     c.id, "https://study.com/academy/dashboard.html")

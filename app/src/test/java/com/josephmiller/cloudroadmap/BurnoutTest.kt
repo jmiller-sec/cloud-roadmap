@@ -188,6 +188,8 @@ class BurnoutTest {
         val r = Roadmap()
         Bundles.all.forEach { finish(r, it, d("2026-12-31")) }
         assertEquals(Status.DONE, r.item("cs1015")!!.status)
+        // Security+ owns these days while it runs; with it finished too, the old after-CS1015 plan applies.
+        SecPlus.all.forEach { l -> SecPlus.tasks(l).forEach { if (!r.isDone(it)) r.toggleTask(it, d("2026-12-31")) } }
         StudyPlan.tasksFor(d("2027-01-02"), r).let { t -> assertEquals("video", t[0].stream); assertEquals("thm", t.last().stream) } // SOC L1 Saturdays: videos, then the module
         assertEquals("video", StudyPlan.tasksFor(d("2027-01-05"), r)[0].stream)
         assertEquals(listOf("todo", "job"), StudyPlan.tasksFor(d("2027-01-19"), r).map { it.stream }) // first job night: resume video, then applications
